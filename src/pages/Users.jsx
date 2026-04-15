@@ -8,6 +8,7 @@ function Users() {
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [editUser, setEditUser] = useState(null)
+  const [showPassword, setShowPassword] = useState(false)
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -28,9 +29,7 @@ function Users() {
   const fetchUsers = async () => {
     setLoading(true)
     try {
-      const res = await API.get('/api/users', {
-        headers: { 'X-User-Role': role }
-      })
+      const res = await API.get('/api/users')
       setUsers(res.data)
     } catch (err) {
       console.error('Failed to fetch users', err)
@@ -46,17 +45,11 @@ function Users() {
     }
     try {
       if (editUser) {
-        await API.put(`/api/users/${editUser.id}`, form, {
-          headers: { 'X-User-Role': role }
-        })
+        await API.put(`/api/users/${editUser.id}`, form)
       } else {
-        await API.post('/api/users', form, {
-          headers: { 'X-User-Role': role }
-        })
+        await API.post('/api/users', form)
       }
-      setShowForm(false)
-      setEditUser(null)
-      setForm({ name: '', email: '', password: '', role: 'VIEWER', status: 'ACTIVE' })
+      closeForm()
       fetchUsers()
     } catch (err) {
       alert(err.response?.data?.message || 'Something went wrong')
@@ -72,19 +65,45 @@ function Users() {
       role: user.role,
       status: user.status
     })
+    setShowPassword(false)
     setShowForm(true)
   }
 
-  const handleDelete = async (id) => {
+  const handleDeactivate = async (id) => {
     if (!window.confirm('This will deactivate the user. Continue?')) return
     try {
-      await API.delete(`/api/users/${id}`, {
-        headers: { 'X-User-Role': role }
-      })
+      await API.delete(`/api/users/${id}`)
       fetchUsers()
     } catch (err) {
-      alert(err.response?.data?.message || 'Delete failed')
+      alert(err.response?.data?.message || 'Failed to deactivate user')
     }
+  }
+
+  const handlePermanentDelete = async (id) => {
+    if (!window.confirm('This will PERMANENTLY delete the user. This cannot be undone. Continue?')) return
+    try {
+      await API.delete(`/api/users/${id}/permanent`)
+      fetchUsers()
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to delete user')
+    }
+  }
+
+  const handleReactivate = async (id) => {
+    if (!window.confirm('Reactivate this user?')) return
+    try {
+      await API.put(`/api/users/${id}/reactivate`)
+      fetchUsers()
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to reactivate user')
+    }
+  }
+
+  const closeForm = () => {
+    setShowForm(false)
+    setEditUser(null)
+    setShowPassword(false)
+    setForm({ name: '', email: '', password: '', role: 'VIEWER', status: 'ACTIVE' })
   }
 
   return (
@@ -106,9 +125,17 @@ function Users() {
         {/* Add / Edit Form */}
         {showForm && (
           <div className="bg-white rounded-xl shadow p-6 mb-6">
-            <h3 className="text-lg font-semibold text-gray-700 mb-4">
-              {editUser ? 'Edit User' : 'Add New User'}
-            </h3>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-700">
+                {editUser ? 'Edit User' : 'Add New User'}
+              </h3>
+              <button
+                onClick={closeForm}
+                className="text-gray-400 hover:text-gray-600 text-xl font-bold"
+              >
+                ✕
+              </button>
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
                 <label className="text-sm text-gray-600 mb-1 block">Name</label>
@@ -132,13 +159,31 @@ function Users() {
               </div>
               <div>
                 <label className="text-sm text-gray-600 mb-1 block">Password</label>
-                <input
-                  type="password"
-                  placeholder="Password"
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="Password"
+                    value={form.password}
+                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  >
+                    {showPassword ? (
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 4.411m0 0L21 21" />
+                      </svg>
+                    ) : (
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                      </svg>
+                    )}
+                  </button>
+                </div>
               </div>
               <div>
                 <label className="text-sm text-gray-600 mb-1 block">Role</label>
@@ -172,7 +217,7 @@ function Users() {
                 {editUser ? 'Update' : 'Save'}
               </button>
               <button
-                onClick={() => { setShowForm(false); setEditUser(null) }}
+                onClick={closeForm}
                 className="bg-gray-200 text-gray-700 px-6 py-2 rounded-lg text-sm font-semibold hover:bg-gray-300 transition"
               >
                 Cancel
@@ -221,18 +266,33 @@ function Users() {
                         </span>
                       </td>
                       <td className="py-3">
-                        <div className="flex gap-2">
+                        <div className="flex gap-2 flex-wrap">
                           <button
                             onClick={() => handleEdit(user)}
                             className="text-blue-600 hover:underline text-xs"
                           >
                             Edit
                           </button>
+                          {user.status === 'ACTIVE' ? (
+                            <button
+                              onClick={() => handleDeactivate(user.id)}
+                              className="text-yellow-600 hover:underline text-xs"
+                            >
+                              Deactivate
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => handleReactivate(user.id)}
+                              className="text-green-600 hover:underline text-xs"
+                            >
+                              Reactivate
+                            </button>
+                          )}
                           <button
-                            onClick={() => handleDelete(user.id)}
+                            onClick={() => handlePermanentDelete(user.id)}
                             className="text-red-500 hover:underline text-xs"
                           >
-                            Deactivate
+                            Delete
                           </button>
                         </div>
                       </td>
